@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>2D Collision Simulator</title>
+<style>
+  body {
+    background: #222;
+    color: white;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    margin: 0;
+    overflow: hidden;
+  }
+  #controls {
+    background: #333;
+    padding: 10px;
+    position: fixed;
+    top: 0;
+    width: 100%;
+    z-index: 10;
+  }
+  label {
+    margin: 0 10px;
+  }
+  canvas {
+    display: block;
+    background: #111;
+    margin-top: 120px;
+  }
+</style>
+</head>
+<body>
+<div id="controls">
+  <label>Mass A (kg): <input type="number" id="massA" value="2" step="0.1" min="0.1"></label>
+  <label>Mass B (kg): <input type="number" id="massB" value="3" step="0.1" min="0.1"></label>
+  <label>Elasticity (e): <input type="number" id="elasticity" value="1" step="0.05" min="0" max="1"></label>
+  <label>Speed A (m/s): <input type="number" id="speedA" value="2" step="0.1"></label>
+  <label>Speed B (m/s): <input type="number" id="speedB" value="1" step="0.1"></label>
+  <label>Collision Angle (°): <input type="number" id="angle" value="0" step="1" min="-90" max="90"></label>
+  <label>Visual Speed: <input type="range" id="speedMult" min="0.1" max="2" step="0.1" value="1"></label>
+  <button onclick="startSimulation()">Start</button>
+  <div id="metrics"></div>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight - 120;
+
+let ballA = {}, ballB = {};
+let running = false, speedMultiplier = 1, collided = false;
+
+function startSimulation() {
+  const mA = parseFloat(document.getElementById("massA").value);
+  const mB = parseFloat(document.getElementById("massB").value);
+  const e = parseFloat(document.getElementById("elasticity").value);
+  const vA = parseFloat(document.getElementById("speedA").value);
+  const vB = parseFloat(document.getElementById("speedB").value);
+  const angleDeg = parseFloat(document.getElementById("angle").value) * Math.PI / 180;
+
+  speedMultiplier = parseFloat(document.getElementById("speedMult").value);
+
+  const centerX = canvas.width / 2;
+  const centerY = canvas.height / 2;
+
+  const startDist = canvas.width / 4;
+
+  ballA = {
+    x: centerX - startDist * Math.cos(angleDeg),
+    y: centerY - startDist * Math.sin(angleDeg),
+    vx: vA * Math.cos(angleDeg),
+    vy: vA * Math.sin(angleDeg),
+    m: mA,
+    color: "red",
+    radius: 20
+  };
+
+  ballB = {
+    x: centerX + startDist * Math.cos(angleDeg),
+    y: centerY + startDist * Math.sin(angleDeg),
+    vx: -vB * Math.cos(angleDeg),
+    vy: -vB * Math.sin(angleDeg),
+    m: mB,
+    color: "blue",
+    radius: 20
+  };
+
+  ballA.elasticity = ballB.elasticity = e;
+  running = true;
+  collided = false;
+}
+
+function update(dt) {
+  if (!running) return;
+
+  ballA.x += ballA.vx * dt * speedMultiplier * 60;
+  ballA.y += ballA.vy * dt * speedMultiplier * 60;
+  ballB.x += ballB.vx * dt * speedMultiplier * 60;
+  ballB.y += ballB.vy * dt * speedMultiplier * 60;
+
+  let dx = ballB.x - ballA.x;
+  let dy = ballB.y - ballA.y;
+  let dist = Math.sqrt(dx*dx + dy*dy);
+
+  if (!collided && dist <= ballA.radius + ballB.radius) {
+    collided = true;
+    let nx = dx / dist;
+    let ny = dy / dist;
+
+    let tx = -ny;
+    let ty = nx;
+
+    let dpTanA = ballA.vx * tx + ballA.vy * ty;
+    let dpTanB = ballB.vx * tx + ballB.vy * ty;
+
+    let dpNormA = ballA.vx * nx + ballA.vy * ny;
+    let dpNormB = ballB.vx * nx + ballB.vy * ny;
+
+    let mA = ballA.m;
+    let mB = ballB.m;
+    let e = ballA.elasticity;
+
+    let vAn = (dpNormA * (mA - mB * e) + dpNormB * mB * (1 + e)) / (mA + mB);
+    let vBn = (dpNormB * (mB - mA * e) + dpNormA * mA * (1 + e)) / (mA + mB);
+
+    ballA.vx = tx * dpTanA + nx * vAn;
+    ballA.vy = ty * dpTanA + ny * vAn;
+    ballB.vx = tx * dpTanB + nx * vBn;
+    ballB.vy = ty * dpTanB + ny * vBn;
+  }
+
+  document.getElementById("metrics").innerHTML = `
+    <b>Sphere A:</b> vx = ${ballA.vx.toFixed(2)}, vy = ${ballA.vy.toFixed(2)}<br>
+    <b>Sphere B:</b> vx = ${ballB.vx.toFixed(2)}, vy = ${ballB.vy.toFixed(2)}
+  `;
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  [ballA, ballB].forEach(ball => {
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+    ctx.fillStyle = ball.color;
+    ctx.fill();
+  });
+}
+
+let lastTime = 0;
+function loop(time) {
+  let dt = (time - lastTime) / 1000;
+  lastTime = time;
+  if (dt > 0.1) dt = 0.1;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Planetary Free-Fall Side-by-Side</title>
+<style>
+  :root{
+    --panel-gap: 18px;
+    --ui-bg: #0f1724;
+    --card-bg: linear-gradient(180deg,#0b1220,#08101a);
+    --accent: #6ee7b7;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  body{
+    margin:0;
+    padding:20px;
+    background: radial-gradient(1200px 600px at 10% 20%, rgba(10,20,30,0.6), transparent),
+                radial-gradient(800px 400px at 90% 80%, rgba(7,10,20,0.6), transparent),
+                #071022;
+    color:#e6eef8;
+    min-height:100vh;
+    box-sizing:border-box;
+  }
+  h1{
+    margin:0 0 14px 0;
+    font-size:20px;
+    font-weight:600;
+  }
+  .wrap{
+    display:flex;
+    gap:var(--panel-gap);
+    align-items:flex-start;
+    justify-content:center;
+    flex-wrap:wrap;
+  }
+  .panel{
+    width:48%;
+    min-width:360px;
+    background:var(--card-bg);
+    border-radius:14px;
+    padding:12px;
+    box-shadow: 0 10px 30px rgba(3,8,16,0.6), inset 0 1px 0 rgba(255,255,255,0.02);
+    border:1px solid rgba(255,255,255,0.03);
+  }
+  .topbar{
+    display:flex;
+    gap:10px;
+    align-items:center;
+    margin-bottom:8px;
+  }
+  select, input[type="number"], input[type="range"]{
+    background:rgba(255,255,255,0.02);
+    border:1px solid rgba(255,255,255,0.04);
+    color:inherit;
+    padding:6px 8px;
+    border-radius:8px;
+    outline:none;
+  }
+  label{ font-size:13px }
+  .canvas-wrap{ position:relative; background:transparent; margin-top:8px; border-radius:10px; overflow:hidden; }
+  canvas{ display:block; width:100%; height:350px; background:linear-gradient(180deg, rgba(0,0,0,0.05), rgba(0,0,0,0.08)); }
+  .readouts{ display:flex; gap:10px; justify-content:space-between; margin-top:8px; font-size:13px }
+  .readout{ background:rgba(255,255,255,0.02); border-radius:8px; padding:8px; flex:1; text-align:center; min-width:86px }
+  .controls{ display:flex; gap:10px; margin-top:12px; }
+  button{
+    padding:8px 12px;
+    border-radius:10px;
+    border:0;
+    background:linear-gradient(180deg,#1f2937,#111418);
+    color:#dbeafe;
+    cursor:pointer;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.4);
+  }
+  .muted{ color:#b6c3d8; font-size:13px; margin-top:8px }
+  footer{ margin-top:18px; color:#93a3b8; font-size:13px; text-align:center }
+  .small{font-size:12px; color:#9fb0c8}
+  @media (max-width:880px){
+    .panel{ width:100% }
+  }
+</style>
+</head>
+<body>
+  <h1>Planetary free-fall — two bodies, same height</h1>
+  <div class="wrap">
+    <!-- Panel template used twice -->
+    <div class="panel" id="panelA">
+      <div class="topbar">
+        <label>
+          Planet
+          <select id="planetA"></select>
+        </label>
+        <label>
+          Height (m)
+          <input id="heightInput" type="number" min="1" max="2000" value="100" style="width:110px;margin-left:6px">
+        </label>
+        <label style="margin-left:auto">
+          Mass (kg)
+          <input id="massA" type="number" min="0.01" step="0.01" value="1" style="width:90px;margin-left:6px">
+        </label>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="canvasA" width="800" height="350"></canvas>
+      </div>
+
+      <div class="readouts">
+        <div class="readout">
+          <div class="small">Gravity</div>
+          <div id="gA" style="font-weight:600; margin-top:6px">— m/s²</div>
+        </div>
+        <div class="readout">
+          <div class="small">Time elapsed</div>
+          <div id="tA" style="font-weight:600;margin-top:6px">0.000 s</div>
+        </div>
+        <div class="readout">
+          <div class="small">Velocity</div>
+          <div id="vA" style="font-weight:600;margin-top:6px">0.000 m/s</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button id="dropBtn">Drop</button>
+        <button id="pauseBtn">Pause</button>
+        <button id="resetBtn">Reset</button>
+        <div style="margin-left:auto" class="small muted">Note: atmosphere & drag ignored (mass does not change fall time)</div>
+      </div>
+    </div>
+
+    <div class="panel" id="panelB">
+      <div class="topbar">
+        <label>
+          Planet
+          <select id="planetB"></select>
+        </label>
+        <label style="margin-left:auto">
+          Mass (kg)
+          <input id="massB" type="number" min="0.01" step="0.01" value="1" style="width:90px;margin-left:6px">
+        </label>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="canvasB" width="800" height="350"></canvas>
+      </div>
+
+      <div class="readouts">
+        <div class="readout">
+          <div class="small">Gravity</div>
+          <div id="gB" style="font-weight:600; margin-top:6px">— m/s²</div>
+        </div>
+        <div class="readout">
+          <div class="small">Time elapsed</div>
+          <div id="tB" style="font-weight:600;margin-top:6px">0.000 s</div>
+        </div>
+        <div class="readout">
+          <div class="small">Velocity</div>
+          <div id="vB" style="font-weight:600;margin-top:6px">0.000 m/s</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <footer>Drop height is shared between the two panels. Change height at top-left and click Drop to run.</footer>
+
+<script>
+/*
+  Planetary free-fall simulator (single-file).
+  - Two canvases (canvasA, canvasB)
+  - Shared height (heightInput)
+  - Planet list includes 9 planets + Earth's moon (Pluto included as 9th)
+  - Physics: s = 0.5*g*t^2, v = g*t. No drag.
+  - Visual mapping: meters -> pixels based on displayed height.
+*/
+
+const planets = [
+  { id: 'mercury', name:'Mercury', g:3.7, color1:'#8b7f7b', color2:'#c1b7b0', type:'rock' },
+  { id: 'venus',   name:'Venus',   g:8.87, color1:'#e6caa1', color2:'#b78f6b', type:'rock' },
+  { id: 'earth',   name:'Earth',   g:9.807, color1:'#2b6fb3', color2:'#0f4a78', type:'water' },
+  { id: 'moon',    name:"Moon",    g:1.62, color1:'#9ea3a8', color2:'#6f7376', type:'rock' },
+  { id: 'mars',    name:'Mars',    g:3.721, color1:'#c04b3a', color2:'#8c2b20', type:'rock' },
+  { id: 'jupiter', name:'Jupiter', g:24.79, color1:'#d9b07a', color2:'#8b5a33', type:'gas' },
+  { id: 'saturn',  name:'Saturn',  g:10.44, color1:'#e6d7a3', color2:'#b89b62', type:'ringed' },
+  { id: 'uranus',  name:'Uranus',  g:8.69,  color1:'#a6e0f2', color2:'#5fb8d1', type:'ice' },
+  { id: 'neptune', name:'Neptune', g:11.15, color1:'#2b7bd9', color2:'#1a3f72', type:'ice' },
+  { id: 'pluto',   name:'Pluto',   g:0.62,  color1:'#bda79c', color2:'#8b6f64', type:'rock' }
+];
+
+// Populate planet selects
+const selA = document.getElementById('planetA');
+const selB = document.getElementById('planetB');
+planets.forEach((p,i)=>{
+  const optA = document.createElement('option');
+  optA.value = p.id;
+  optA.textContent = p.name;
+  selA.appendChild(optA);
+  const optB = optA.cloneNode(true);
+  selB.appendChild(optB);
+});
+// Set defaults
+selA.value = 'earth';
+selB.value = 'moon';
+
+// DOM references
+const canvasA = document.getElementById('canvasA');
+const canvasB = document.getElementById('canvasB');
+const ctxA = canvasA.getContext('2d');
+const ctxB = canvasB.getContext('2d');
+
+const gAread = document.getElementById('gA');
+const gBread = document.getElementById('gB');
+const tAread = document.getElementById('tA');
+const tBread = document.getElementById('tB');
+const vAread = document.getElementById('vA');
+const vBread = document.getElementById('vB');
+
+const massAinp = document.getElementById('massA');
+const massBinp = document.getElementById('massB');
+const heightInp = document.getElementById('heightInput');
+
+const dropBtn = document.getElementById('dropBtn');
+const pauseBtn = document.getElementById('pauseBtn');
+const resetBtn = document.getElementById('resetBtn');
+
+// Simulation state (for two runners)
+class Runner {
+  constructor(canvas, ctx, selectEl, gReadEl, tReadEl, vReadEl, massInput){
+    this.canvas = canvas;
+    this.ctx = ctx;
+    this.selectEl = selectEl;
+    this.gReadEl = gReadEl;
+    this.tReadEl = tReadEl;
+    this.vReadEl = vReadEl;
+    this.massInput = massInput;
+
+    this.planet = getPlanet(this.selectEl.value);
+    this.g = this.planet.g;
+
+    this.resetShared(); // use shared height externally
+  }
+  resetShared(){
+    this.height = Number(heightInp.value) || 100; // meters
+    this.reset();
+  }
+  reset(){
+    this.startTime = null;
+    this.pausedAt = null;
+    this.elapsed = 0;
+    this.running = false;
+    this.ended = false;
+    this.y = 0; // meters fallen so far
+    this.v = 0;
+    this.mass = Number(this.massInput?.value || 1);
+    this.planet = getPlanet(this.selectEl.value);
+    this.g = this.planet.g;
+    this.updateReads();
+  }
+  start(syncTime = null){
+    // syncTime: global start timestamp (performance.now())
+    if(this.ended) { this.reset(); }
+    if(!this.running){
+      this.running = true;
+      this.startTime = syncTime ?? performance.now();
+      // if we previously had elapsed and paused, resume from elapsed
+      if(this.pausedAt) {
+        // compute offset: new startTime should be currentTime - elapsed*1000
+        this.startTime = (syncTime ?? performance.now()) - this.elapsed*1000;
+        this.pausedAt = null;
+      }
+    }
+  }
+  pause(){
+    if(this.running){
+      this.running = false;
+      this.pausedAt = performance.now();
+      this.elapsed = (this.pausedAt - this.startTime)/1000;
+    }
+  }
+  step(now){
+    if(!this.running || this.ended) return;
+    // now is performance.now()
+    this.elapsed = (now - this.startTime) / 1000;
+    // s = 0.5*g*t^2
+    let s = 0.5 * this.g * this.elapsed * this.elapsed;
+    if(s >= this.height){
+      s = this.height;
+      this.ended = true;
+      this.running = false;
+      // compute final time exactly: t = sqrt(2h/g)
+      this.elapsed = Math.sqrt(2*this.height/this.g);
+      this.v = this.g * this.elapsed;
+      this.y = s;
+      this.updateReads();
+      return;
+    }
+    this.y = s;
+    this.v = this.g * this.elapsed;
+    this.updateReads();
+  }
+  updateReads(){
+    this.gReadEl.textContent = `${this.g.toFixed(3)} m/s² — ${this.planet.name}`;
+    this.tReadEl.textContent = `${this.elapsed.toFixed(3)} s`;
+    this.vReadEl.textContent = `${(this.v||0).toFixed(3)} m/s`;
+  }
+}
+
+// Helpers
+function getPlanet(id){
+  return planets.find(p => p.id === id) || planets[2];
+}
+
+// Create two runners
+const runnerA = new Runner(canvasA, ctxA, selA, gAread, tAread, vAread, massAinp);
+const runnerB = new Runner(canvasB, ctxB, selB, gBread, tBread, vBread, massBinp);
+
+// Shared animation loop
+let raf = null;
+let globalStartTime = null;
+let paused = false;
+
+function startBoth(){
+  // reset runners to current height and mass
+  runnerA.height = runnerB.height = Number(heightInp.value) || 100;
+  runnerA.mass = Number(massAinp.value) || 1;
+  runnerB.mass = Number(massBinp.value) || 1;
+  // reset internal states if ended
+  if(runnerA.ended) runnerA.reset();
+  if(runnerB.ended) runnerB.reset();
+
+  globalStartTime = performance.now();
+  runnerA.start(globalStartTime);
+  runnerB.start(globalStartTime);
+  paused = false;
+  pauseBtn.textContent = 'Pause';
+  if(!raf) loop();
+}
+
+function pauseBoth(){
+  runnerA.pause();
+  runnerB.pause();
+  paused = true;
+  pauseBtn.textContent = 'Resume';
+}
+
+function resumeBoth(){
+  // resume both with synchronized start time such that their elapsed remains same
+  // We'll set new globalStartTime = now - elapsed*1000 (for each one they may have same elapsed if paused simultaneously)
+  const now = performance.now();
+  // Use their existing elapsed values (could differ if user paused after some time)
+  runnerA.start(now - runnerA.elapsed*1000);
+  runnerB.start(now - runnerB.elapsed*1000);
+  paused = false;
+  pauseBtn.textContent = 'Pause';
+  if(!raf) loop();
+}
+
+function resetBoth(){
+  runnerA.resetShared();
+  runnerB.resetShared();
+  runnerA.reset();
+  runnerB.reset();
+  drawBoth(); // render initial state
+  pauseBtn.textContent = 'Pause';
+  paused = false;
+  if(raf){ cancelAnimationFrame(raf); raf = null; }
+}
+
+dropBtn.addEventListener('click', ()=> {
+  // If already running, ignore
+  if(runnerA.running || runnerB.running) return;
+  startBoth();
+});
+
+pauseBtn.addEventListener('click', ()=>{
+  if(!runnerA.running && !runnerB.running && !paused) return; // nothing to do
+  if(paused){
+    resumeBoth();
+  } else {
+    pauseBoth();
+  }
+});
+
+resetBtn.addEventListener('click', resetBoth);
+
+// When changing planet selection or height or masses, update displays
+selA.addEventListener('change', ()=> { runnerA.planet = getPlanet(selA.value); runnerA.g = runnerA.planet.g; runnerA.updateReads(); drawBoth(); });
+selB.addEventListener('change', ()=> { runnerB.planet = getPlanet(selB.value); runnerB.g = runnerB.planet.g; runnerB.updateReads(); drawBoth(); });
+heightInp.addEventListener('change', ()=> { runnerA.resetShared(); runnerB.resetShared(); drawBoth(); });
+massAinp.addEventListener('change', ()=> { runnerA.mass = Number(massAinp.value) || 1; drawBoth(); });
+massBinp.addEventListener('change', ()=> { runnerB.mass = Number(massBinp.value) || 1; drawBoth(); });
+
+// Drawing utilities
+function clear(ctx, canvas){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+}
+function drawBackground(ctx, planet, canvas){
+  // sky gradient tailored slightly per planet
+  const w = canvas.width, h = canvas.height;
+  const sky = ctx.createLinearGradient(0,0,0,h);
+  if(planet.type === 'gas' || planet.type === 'ringed'){
+    sky.addColorStop(0, hexToRGBA(planet.color1, 0.22));
+    sky.addColorStop(1, hexToRGBA(planet.color2, 0.06));
+  } else if(planet.type === 'ice'){
+    sky.addColorStop(0, hexToRGBA(planet.color1, 0.12));
+    sky.addColorStop(1, hexToRGBA(planet.color2, 0.06));
+  } else if(planet.id === 'earth'){
+    sky.addColorStop(0, 'rgba(18,49,91,0.4)');
+    sky.addColorStop(1, 'rgba(5,20,40,0.08)');
+  } else {
+    sky.addColorStop(0, hexToRGBA(planet.color1, 0.2));
+    sky.addColorStop(1, hexToRGBA(planet.color2, 0.06));
+  }
+  ctx.fillStyle = sky;
+  ctx.fillRect(0,0,w,h);
+}
+
+function hexToRGBA(hex, a=1){
+  // hex may be #rrggbb
+  const c = hex.replace('#','');
+  const r = parseInt(c.substring(0,2),16);
+  const g = parseInt(c.substring(2,4),16);
+  const b = parseInt(c.substring(4,6),16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+function drawSurface(ctx, planet, canvas){
+  // Draw a curved surface (big arc). Add textures/bands for gas giants, craters for rocky, rings for Saturn.
+  const w = canvas.width, h = canvas.height;
+  const radius = w*1.5; // large radius to get gentle curvature
+  const cx = w/2;
+  const cy = h + radius - 40; // center below canvas
+  const r = radius;
+
+  // Base arc path
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(0,h);
+  // draw arc from left to right
+  ctx.arc(cx, cy, r, Math.PI, Math.PI*2, false);
+  ctx.lineTo(w,h);
+  ctx.closePath();
+
+  // fill style depending on planet
+  if(planet.type === 'gas' || planet.type === 'ringed'){
+    // create banded pattern: draw several horizontal-ish bands by clipping to arc
+    ctx.clip();
+    const bands = 6;
+    for(let i=0;i<bands;i++){
+      const t = i/(bands-1);
+      const bandColor = mixColor(planet.color1, planet.color2, t*0.9);
+      ctx.fillStyle = bandColor;
+      // draw slightly rotated rectangle to mimic bands
+      ctx.save();
+      ctx.translate(w/2, h/2);
+      ctx.rotate(-0.06 + (i-bands/2)*0.01);
+      ctx.fillRect(-w*1.2, (i-bands/2)*40 + h*0.45, w*2.4, 60);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // if ringed (Saturn), draw rings overlay
+    if(planet.type === 'ringed'){
+      // rings: ellipse above horizon
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(cx, h-30, w*0.7, 40, -0.3, 0, Math.PI);
+      ctx.lineWidth = 18;
+      ctx.strokeStyle = 'rgba(220,200,150,0.7)';
+      ctx.stroke();
+      ctx.restore();
+    }
+  } else if(planet.type === 'ice'){
+    // icy surface: gradient fill
+    const grad = ctx.createLinearGradient(0,h-120,0,h);
+    grad.addColorStop(0, hexToRGBA(planet.color1,0.9));
+    grad.addColorStop(1, hexToRGBA(planet.color2,0.95));
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.restore();
+
+    // add subtle light speckles
+    ctx.save();
+    ctx.globalAlpha = 0.12;
+    for(let i=0;i<40;i++){
+      const x = Math.random()*w;
+      const y = h - (Math.random()*40);
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.beginPath();
+      ctx.arc(x,y, Math.random()*2.8,0,Math.PI*2);
+      ctx.fill();
+    }
+    ctx.restore();
+  } else {
+    // rocky/terrestrial: textured gradient with "craters"
+    const grad = ctx.createLinearGradient(0,h-160,0,h);
+    grad.addColorStop(0, hexToRGBA(planet.color1,0.95));
+    grad.addColorStop(1, hexToRGBA(planet.color2,0.98));
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.restore();
+
+    // draw craters
+    ctx.save();
+    ctx.globalAlpha = 0.16;
+    const craterCount = 8;
+    for(let i=0;i<craterCount;i++){
+      const rx = Math.random()*w;
+      const ry = h - (Math.random()*40 + 8);
+      const rr = 8 + Math.random()*28;
+      ctx.beginPath();
+      ctx.arc(rx, ry, rr, 0, Math.PI*2);
+      ctx.fillStyle = 'rgba(0,0,0,0.09)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(rx-rr*0.3, ry-rr*0.25, rr*0.58, 0, Math.PI*2);
+      ctx.fillStyle = 'rgba(255,255,255,0.03)';
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+function mixColor(a,b,t){
+  // simple mix of two hex colors by t in [0,1]
+  const pa = hexToRgb(a);
+  const pb = hexToRgb(b);
+  const r = Math.round(pa.r*(1-t) + pb.r*t);
+  const g = Math.round(pa.g*(1-t) + pb.g*t);
+  const bl = Math.round(pa.b*(1-t) + pb.b*t);
+  return `rgb(${r},${g},${bl})`;
+}
+function hexToRgb(hex){
+  const c = hex.replace('#','');
+  return { r:parseInt(c.substring(0,2),16), g:parseInt(c.substring(2,4),16), b:parseInt(c.substring(4,6),16) };
+}
+
+function drawBall(ctx, planet, canvas, metersFromTop, mass, finished=false){
+  // metersFromTop: meters fallen (0..height)
+  // Map meters to pixels: map shared height to available vertical space
+  const w = canvas.width, h = canvas.height;
+  const displayHeightMeters = Number(heightInp.value) || 100;
+  const topPadding = 20;
+  const bottomPadding = 60;
+  const usable = h - topPadding - bottomPadding;
+  // invert: meters fallen increases y pixel
+  const yPx = topPadding + (metersFromTop/displayHeightMeters) * usable;
+  const x = Math.round(w*0.5);
+  // ball radius scale roughly with mass^(1/3) but keep reasonable
+  const baseR = Math.max(8, Math.min(36, 8 + Math.cbrt(mass)*4));
+  const r = baseR;
+
+  // shadow on surface (ellipse)
+  // compute shadow alpha based on height above surface
+  const heightRemaining = Math.max(0, displayHeightMeters - metersFromTop);
+  const shadowAlpha = Math.max(0.08, Math.min(0.5, 1 - heightRemaining/displayHeightMeters));
+  ctx.save();
+  // draw ball
+  // style depends on planet (contrast)
+  const stroke = hexToRGBA(planet.color2, 0.9);
+  const fill = hexToRGBA(planet.color1, 1);
+  // add simple light
+  const grd = ctx.createRadialGradient(x - r*0.4, yPx - r*0.6, r*0.2, x, yPx, r);
+  grd.addColorStop(0, 'rgba(255,255,255,0.85)');
+  grd.addColorStop(0.2, fill);
+  grd.addColorStop(1, shadeColor(fill, -20));
+  ctx.beginPath();
+  ctx.fillStyle = grd;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 2;
+  ctx.arc(x, yPx, r, 0, Math.PI*2);
+  ctx.fill();
+  ctx.stroke();
+
+  // small specular
+  ctx.beginPath();
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.arc(x - r*0.4, yPx - r*0.6, Math.max(1.8, r*0.28), 0, Math.PI*2);
+  ctx.fill();
+
+  // shadow on surface (ellipse slightly below bottom)
+  ctx.beginPath();
+  const shadowY = h - 26 + Math.min(12, (metersFromTop/displayHeightMeters)*12);
+  ctx.ellipse(x, shadowY, r*1.8, r*0.6, 0, 0, Math.PI*2);
+  ctx.fillStyle = `rgba(0,0,0,${shadowAlpha})`;
+  ctx.fill();
+  ctx.restore();
+
+  // If finished, small bounce visual
+  if(finished){
+    // subtle flatten
+    ctx.save();
+    ctx.translate(x, yPx+2);
+    ctx.scale(1,0.88);
+    ctx.beginPath();
+    ctx.fillStyle = shadeColor(fill, -15);
+    ctx.arc(0,0, r, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function shadeColor(colorStr, percent){
+  // colorStr can be rgb(...) or rgba(...) or #rrggbb
+  // return rgba string slightly darker or lighter
+  if(colorStr.startsWith('#')){
+    const {r,g,b} = hexToRgb(colorStr);
+    const p = percent/100;
+    const nr = Math.min(255, Math.max(0, Math.round(r + r*p)));
+    const ng = Math.min(255, Math.max(0, Math.round(g + g*p)));
+    const nb = Math.min(255, Math.max(0, Math.round(b + b*p)));
+    return `rgb(${nr},${ng},${nb})`;
+  } else return colorStr;
+}
+
+// Main draw for both
+function drawRunner(runner){
+  const canvas = runner.canvas;
+  const ctx = runner.ctx;
+  const planet = runner.planet;
+  clear(ctx, canvas);
+  drawBackground(ctx, planet, canvas);
+  drawSurface(ctx, planet, canvas);
+  // Draw altitude marker (top start) and ball
+  const topPadding = 20;
+  const h = canvas.height;
+  // ball pos based on runner.y (meters fallen)
+  drawBall(ctx, planet, canvas, runner.y, runner.mass, runner.ended);
+  // small label
+  ctx.save();
+  ctx.font = '12px Inter, sans-serif';
+  ctx.fillStyle = '#dbeafe';
+  ctx.textAlign = 'left';
+  ctx.fillText(`${planet.name}`, 12, 20);
+  ctx.fillStyle = '#9fb0c8';
+  ctx.font = '11px Inter, sans-serif';
+  ctx.fillText(`h=${runner.height} m`, 12, 36);
+  ctx.restore();
+}
+
+function drawBoth(){
+  drawRunner(runnerA);
+  drawRunner(runnerB);
+}
+
+// Animation loop
+function loop(now){
+  raf = requestAnimationFrame(loop);
+  now = now || performance.now();
+  // Step runners
+  runnerA.step(now);
+  runnerB.step(now);
+  // Draw
+  drawBoth();
+
+  // Stop animation when both ended or both not running
+  if((!runnerA.running && !runnerB.running) && (!raf || raf===null)){
+    cancelAnimationFrame(raf);
+    raf = null;
+  }
+  // If both ended, stop raf to save CPU
+  if(runnerA.ended && runnerB.ended){
+    cancelAnimationFrame(raf);
+    raf = null;
+  }
+}
+
+// initial draw
+resetBoth();
+
+// Utility: adapt canvas resolution for crispness
+function resizeCanvases(){
+  [canvasA, canvasB].forEach(c=>{
+    const ratio = window.devicePixelRatio || 1;
+    const cssW = c.clientWidth;
+    const cssH = c.clientHeight;
+    c.width = Math.floor(cssW * ratio);
+    c.height = Math.floor(cssH * ratio);
+    c.style.width = cssW + 'px';
+    c.style.height = cssH + 'px';
+    const ctx = c.getContext('2d');
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+  });
+  drawBoth();
+}
+window.addEventListener('resize', () => {
+  resizeCanvases();
+});
+resizeCanvases();
+
+/* End of script utilities */
+</script>
+</body>
+</html>
